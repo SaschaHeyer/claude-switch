@@ -4,13 +4,13 @@
     <title>Switch for Claude</title>
     <link>https://claudeswitch.dev/appcast.xml</link>
     <item>
-      <title>Version 1.7</title>
-      <pubDate>Fri, 27 Nov 2026 20:48:57 +0000</pubDate>
-      <sparkle:version>11</sparkle:version>
-      <sparkle:shortVersionString>1.7</sparkle:shortVersionString>
+      <title>Version 1.8</title>
+      <pubDate>Sat, 28 Nov 2026 18:35:34 +0000</pubDate>
+      <sparkle:version>12</sparkle:version>
+      <sparkle:shortVersionString>1.8</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <description><![CDATA[<p>Claude Code opens in your own shell (fish works now), fish shortcuts, anonymous usage counts you can turn off in Settings.</p>]]></description>
-      <enclosure url="https://claudeswitch.dev/SwitchForClaude-1.7.dmg" sparkle:edSignature="8jnpalXukdO0vh4Rd2zNc6JZ6X8KlSUlGsDIbv8pVGUGxgxathYtkdkKYj3e7QyQXXEh1jPJVW73fAEdw4XWDA==" length="3248794" type="application/octet-stream"/>
+      <description><![CDATA[<p>Simplified Chinese when your Mac runs in Chinese, and Settings now scrolls so nothing is cut off.</p>]]></description>
+      <enclosure url="https://claudeswitch.dev/SwitchForClaude-1.8.dmg" sparkle:edSignature="gBiI51qLuio6ieDyEQ49LAlW0/Ce94kzDTOJ28S8sOf6ZvSvkqeOwjYOfckheD3V1LoGkNsVipHN69H7vryYDw==" length="3285658" type="application/octet-stream"/>
     </item>
   </channel>
 </rss>
