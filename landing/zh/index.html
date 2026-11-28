@@ -93,6 +93,7 @@ code, .mono { font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace; }
 .navlinks { display: flex; align-items: center; gap: 26px; font-weight: 700; }
 .navlinks a:not(.btn) { text-decoration: none; }
 .navlinks a:not(.btn):hover { text-decoration: underline; text-underline-offset: 4px; }
+.langswitch { flex: none; white-space: nowrap; font-weight: 700; text-decoration: none; border: 2px solid var(--ink); border-radius: 999px; padding: 0.35em 0.8em; font-size: 0.9rem; }
 .stars { display: inline-flex; align-items: center; gap: 6px; }
 
 /* Hero */
@@ -240,12 +241,17 @@ footer .inner { display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content:
   .cards, .steps, .price-grid, .switch-grid, .cleanup-grid, .usage-grid { grid-template-columns: minmax(0, 1fr); }
   .usage-grid .shot { order: 2; }
   .card.tall { grid-row: auto; }
-  .navlinks a:not(.btn):not(.stars) { display: none; }
+  .navlinks a:not(.btn):not(.stars):not(.langswitch) { display: none; }
   .shot { margin-bottom: -40px; }
   .marquee { padding-top: 80px; }
 }
 @media (max-width: 520px) {
   .navlinks .stars { display: none; }
+  .wordmark { font-size: 1.25rem; gap: 8px; }
+  .wordmark img { width: 30px; height: 30px; }
+  .navlinks { gap: 8px; }
+  .langswitch { padding: 0.3em 0.6em; font-size: 0.82rem; }
+  .navlinks .btn-small { padding: 0.65em 0.9em; font-size: 0.88rem; }
   .sticker.s2 { left: -6px; }
   .sticker.s3 { right: -6px; }
 }
@@ -275,7 +281,7 @@ footer .inner { display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content:
       <a href="#cleanup">清理</a>
       <a href="#pricing">价格</a>
       <a href="#faq">常见问题</a>
-      <a href="/" hreflang="en" lang="en">English</a>
+      <a class="langswitch" href="/" hreflang="en" lang="en" data-lang="en">English</a>
       <a class="stars" href="https://github.com/SaschaHeyer/claude-switch" aria-label="在 GitHub 上加星">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.7-2.8 5.7-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>
         <span id="stars">Star</span>
@@ -556,7 +562,7 @@ footer .inner { display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content:
 <footer class="band">
   <div class="inner">
     <span>Switch for Claude 是 Sascha Heyer 开发的独立 Mac 工具，与 Anthropic 无关联，未获其认可或赞助。Claude 是 Anthropic PBC 的商标。</span>
-    <span><a href="/" hreflang="en" lang="en">English</a> &middot; <a href="/compare.html">切换方式对比（英文）</a> &middot; <a href="/claude-desktop-multiple-accounts">在 Claude Desktop 中使用多个账号（英文）</a> &middot; <a href="https://codexswitch.dev">也用 Codex？Switch for Codex</a> &middot; <a href="/key.html">找回密钥</a> &middot; <a href="/terms.html">条款</a> &middot; <a href="/privacy.html">隐私</a> &middot; <a href="/legal.html">法律声明</a> &middot; <a href="mailto:hello@claudeswitch.dev">hello@claudeswitch.dev</a> &middot; <a href="https://github.com/SaschaHeyer/claude-switch">GitHub</a></span>
+    <span><a href="/" hreflang="en" lang="en" data-lang="en">English</a> &middot; <a href="/compare.html">切换方式对比（英文）</a> &middot; <a href="/claude-desktop-multiple-accounts">在 Claude Desktop 中使用多个账号（英文）</a> &middot; <a href="https://codexswitch.dev">也用 Codex？Switch for Codex</a> &middot; <a href="/key.html">找回密钥</a> &middot; <a href="/terms.html">条款</a> &middot; <a href="/privacy.html">隐私</a> &middot; <a href="/legal.html">法律声明</a> &middot; <a href="mailto:hello@claudeswitch.dev">hello@claudeswitch.dev</a> &middot; <a href="https://github.com/SaschaHeyer/claude-switch">GitHub</a></span>
   </div>
 </footer>
 
@@ -588,6 +594,12 @@ fetch("https://claude-switch-telemetry-507906352164.europe-west1.run.app/freed")
   document.getElementById("freed-gb").textContent = d.disk_freed_gb.toLocaleString("en-US", {maximumFractionDigits: d.disk_freed_gb >= 100 ? 0 : 1});
   document.getElementById("freed-live").hidden = false;
 }).catch(() => {});
+</script>
+<script>
+// The language switch remembers the pick, so the next visit opens in that language.
+document.querySelectorAll("[data-lang]").forEach(function (a) {
+  a.addEventListener("click", function () { try { localStorage.setItem("lang", a.dataset.lang); } catch (e) {} });
+});
 </script>
 <script src="/visit.js" defer></script>
 </body>
