@@ -1,0 +1,40 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash tests/smoke.sh
+
+  wsl:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      WSL_UTF8: 1
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Ubuntu in WSL
+        shell: pwsh
+        run: |
+          wsl --install -d Ubuntu-24.04 --no-launch --web-download
+          wsl -d Ubuntu-24.04 -u root -- useradd -m -s /bin/bash dev
+          wsl --list --verbose
+      - name: Fresh Ubuntu, README install command, then a new terminal
+        shell: pwsh
+        run: |
+          $repo = (wsl -d Ubuntu-24.04 -u dev -- wslpath -a "$($pwd.Path -replace '\\','/')").Trim()
+          wsl -d Ubuntu-24.04 -u dev --cd $repo -- bash tests/wsl.sh
+          exit $LASTEXITCODE

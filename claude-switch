@@ -5,11 +5,18 @@ set -euo pipefail
 # claude-switch — Run multiple Claude Code accounts on one machine
 # ─────────────────────────────────────────────────────────────────────────────
 
-VERSION="1.2.0"
+VERSION="1.3.0"
 CLAUDE_HOME="$HOME/.claude"
 PROFILE_PREFIX="$HOME/.claude-"
 PROFILE_MARKER=".profile-name"
 ZSHRC="$HOME/.zshrc"
+BASHRC="$HOME/.bashrc"
+# Terminals on macOS open login shells, which skip ~/.bashrc. They read ~/.bash_profile,
+# or ~/.profile if that doesn't exist (so don't create one next to an existing ~/.profile).
+if [ "$(uname -s)" = "Darwin" ]; then
+    BASHRC="$HOME/.bash_profile"
+    if [ ! -f "$BASHRC" ] && [ -f "$HOME/.profile" ]; then BASHRC="$HOME/.profile"; fi
+fi
 FISH_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/fish"
 FISH_FUNCTIONS_DIR="$FISH_CONFIG_DIR/functions"
 FISH_MARKER="managed by claude-switch"
@@ -45,7 +52,8 @@ ensure_gum() {
         printf "  Installing via Homebrew...\n"
         brew install gum
     else
-        printf "  Install it: ${CYAN}brew install gum${RESET}  or  ${CYAN}go install github.com/charmbracelet/gum@latest${RESET}\n"
+        printf "  Run the claude-switch installer again, it sets up gum for you:\n"
+        printf "  ${CYAN}curl -fsSL https://raw.githubusercontent.com/SaschaHeyer/claude-switch/main/install.sh | sh${RESET}\n"
         exit 1
     fi
 }
@@ -105,21 +113,27 @@ uses_zsh() { [ "$(login_shell)" = "zsh" ] || [ -f "$ZSHRC" ]; }
 # fish: login shell is fish, or fish has been set up (~/.config/fish exists)
 uses_fish() { [ "$(login_shell)" = "fish" ] || [ -d "$FISH_CONFIG_DIR" ]; }
 
-# Fall back to zsh (the original behavior) if neither shell is detected
-want_zsh() { uses_zsh || ! uses_fish; }
+uses_bash() { [ "$(login_shell)" = "bash" ]; }
+
+# Fall back to zsh (the original behavior) if no shell is detected
+want_zsh() { uses_zsh || { ! uses_fish && ! uses_bash; }; }
+
+short_path() { local tilde='~'; echo "${1/#$HOME/$tilde}"; }
 
 fish_function_file() { echo "$FISH_FUNCTIONS_DIR/claude-$1.fish"; }
 
-install_zsh_alias() {
-    local name="$1" dir="$2"
-    [ -f "$ZSHRC" ] || touch "$ZSHRC"
+# zsh and bash share the same alias syntax; $1 is the shell's config file
+install_alias() {
+    local rc="$1" name="$2" dir="$3" rc_short
+    rc_short="$(short_path "$rc")"
+    [ -f "$rc" ] || touch "$rc"
 
-    if grep -q "alias claude-${name}=" "$ZSHRC" 2>/dev/null; then
-        print_info "Alias 'claude-$name' already in ~/.zshrc"
+    if grep -q "alias claude-${name}=" "$rc" 2>/dev/null; then
+        print_info "Alias 'claude-$name' already in $rc_short"
     else
         printf '\n# Claude profile: %s\nalias claude-%s='\''CLAUDE_CONFIG_DIR="%s" claude'\''\n' \
-            "$name" "$name" "$dir" >> "$ZSHRC"
-        printf "  ${GREEN}${IC_CHECK}${RESET}  Added alias ${BOLD}claude-${name}${RESET} to ~/.zshrc\n"
+            "$name" "$name" "$dir" >> "$rc"
+        printf "  ${GREEN}${IC_CHECK}${RESET}  Added alias ${BOLD}claude-${name}${RESET} to ${rc_short}\n"
     fi
 }
 
@@ -147,16 +161,17 @@ EOF
     printf "  ${GREEN}${IC_CHECK}${RESET}  Added fish function ${BOLD}claude-${name}${RESET} to ${FISH_FUNCTIONS_DIR/#$HOME/$tilde}/\n"
 }
 
-remove_zsh_alias() {
-    local name="$1"
-    [ -f "$ZSHRC" ] || return 0
-    grep -q "alias claude-${name}=" "$ZSHRC" 2>/dev/null || return 0
+remove_alias() {
+    local rc="$1" name="$2" rc_short
+    rc_short="$(short_path "$rc")"
+    [ -f "$rc" ] || return 0
+    grep -q "alias claude-${name}=" "$rc" 2>/dev/null || return 0
     # -i.bak works with both BSD (macOS) and GNU (Linux) sed; -i '' is BSD-only
-    if sed -i.bak -e "/^# Claude profile: ${name}$/d" -e "/^alias claude-${name}=/d" "$ZSHRC"; then
-        rm -f "$ZSHRC.bak"
-        print_success "Removed alias from ~/.zshrc"
+    if sed -i.bak -e "/^# Claude profile: ${name}$/d" -e "/^alias claude-${name}=/d" "$rc"; then
+        rm -f "$rc.bak"
+        print_success "Removed alias from $rc_short"
     else
-        print_warn "Could not remove alias from ~/.zshrc; remove it manually"
+        print_warn "Could not remove alias from $rc_short; remove it manually"
     fi
 }
 
@@ -280,8 +295,12 @@ cmd_create() {
     # Add shell shortcut(s)
     local quick_start=("$(gum style --bold 'Quick start')" "")
     if want_zsh; then
-        install_zsh_alias "$name" "$dir"
+        install_alias "$ZSHRC" "$name" "$dir"
         quick_start+=("  source ~/.zshrc  $(gum style --faint '# zsh')")
+    fi
+    if uses_bash; then
+        install_alias "$BASHRC" "$name" "$dir"
+        quick_start+=("  source $(short_path "$BASHRC")  $(gum style --faint '# bash')")
     fi
     if uses_fish; then
         install_fish_function "$name" "$dir"
@@ -370,6 +389,10 @@ cmd_delete() {
     local dir
     dir="$(profile_dir "$name")"
 
+    # Only macOS keeps the login outside the profile folder
+    local keychain_note=()
+    [ "$(uname -s)" = "Darwin" ] && keychain_note=("" "$(gum style --faint 'OAuth tokens in macOS Keychain may persist.')")
+
     echo ""
     gum style \
         --border rounded \
@@ -380,10 +403,9 @@ cmd_delete() {
         "" \
         "This will permanently remove:" \
         "  - Profile directory: ~/.claude-${name}/" \
-        "  - Shell shortcut 'claude-${name}' (zsh alias / fish function)" \
+        "  - Shell shortcut 'claude-${name}' (alias / fish function)" \
         "  - Sessions, history, and cached data" \
-        "" \
-        "$(gum style --faint 'OAuth tokens in macOS Keychain may persist.')"
+        "${keychain_note[@]+"${keychain_note[@]}"}"
 
     echo ""
 
@@ -399,11 +421,13 @@ cmd_delete() {
     rm -rf "$dir"
     print_success "Removed ~/.claude-$name/"
 
-    remove_zsh_alias "$name"
+    remove_alias "$ZSHRC" "$name"
+    remove_alias "$BASHRC" "$name"
     remove_fish_function "$name"
 
     echo ""
-    want_zsh && print_info "zsh: run 'source ~/.zshrc' to refresh aliases."
+    want_zsh && print_info "zsh: run 'unalias claude-${name}' in open shells (new shells are already clean)."
+    uses_bash && print_info "bash: run 'unalias claude-${name}' in open shells (new shells are already clean)."
     uses_fish && print_info "fish: run 'functions -e claude-${name}' in open shells (new shells are already clean)."
     echo ""
 }
@@ -458,6 +482,23 @@ cmd_interactive() {
     esac
 }
 
+# Stand-in for `rsync -a --update` where rsync isn't installed (common on WSL):
+# copies files that are missing or older in the target, prints one line per file.
+copy_newer() { # src dst dry_run
+    local src="$1" dst="$2" dry_run="$3" file failed=0
+    while IFS= read -r -d '' file; do
+        file="${file#./}"
+        if [ -e "$dst/$file" ] || [ -L "$dst/$file" ]; then
+            [ "$src/$file" -nt "$dst/$file" ] || continue
+        fi
+        if ! $dry_run; then
+            mkdir -p "$dst/$(dirname "$file")" && cp -pP "$src/$file" "$dst/$file" || { failed=1; continue; }
+        fi
+        echo ">f $file"
+    done < <(cd "$src" && find . \( -type f -o -type l \) -print0)
+    return $failed
+}
+
 cmd_sync() {
     local dry_run=false verbose=false
 
@@ -504,9 +545,9 @@ cmd_sync() {
         echo ""
     fi
 
-    local rsync_flags=(-a --update)
+    local rsync_flags=(-a --update --itemize-changes)
     $dry_run && rsync_flags+=(--dry-run)
-    $verbose && rsync_flags+=(-v --itemize-changes)
+    $verbose && rsync_flags+=(-v)
 
     local count="${#all_dirs[@]}"
     echo ""
@@ -516,7 +557,9 @@ cmd_sync() {
         printf "  ${BOLD}Syncing sessions across %d profiles${RESET}\n\n" "$count"
     fi
 
-    local total_files=0
+    local total_files=0 failures=0
+    local has_rsync=false
+    command -v rsync >/dev/null 2>&1 && has_rsync=true
 
     for src in "${all_dirs[@]}"; do
         for dst in "${all_dirs[@]}"; do
@@ -529,8 +572,14 @@ cmd_sync() {
                 [ -d "$src/$sync_dir" ] || continue
                 mkdir -p "$dst/$sync_dir"
                 local output
-                output=$(rsync "${rsync_flags[@]}" "$src/$sync_dir/" "$dst/$sync_dir/" 2>&1) || {
-                    print_error "rsync failed: $src_name → $dst_name ($sync_dir)"
+                if $has_rsync; then
+                    output=$(rsync "${rsync_flags[@]}" "$src/$sync_dir/" "$dst/$sync_dir/" 2>&1)
+                else
+                    output=$(copy_newer "$src/$sync_dir" "$dst/$sync_dir" "$dry_run" 2>&1)
+                fi || {
+                    print_error "Copy failed: $src_name → $dst_name ($sync_dir)"
+                    print_dim "$(printf '%s\n' "$output" | grep -v '^[<>]f' | tail -1)"
+                    failures=$((failures + 1))
                     continue
                 }
                 if $verbose && [ -n "$output" ]; then
@@ -539,11 +588,17 @@ cmd_sync() {
                     done <<< "$output"
                 fi
                 local n
-                n=$(printf '%s\n' "$output" | grep -c '^[<>ch.]' 2>/dev/null || true)
+                n=$(printf '%s\n' "$output" | grep -c '^[<>]f' 2>/dev/null || true)
                 total_files=$((total_files + n))
             done
         done
     done
+
+    if [ "$failures" -gt 0 ]; then
+        print_error "Sync incomplete: $failures failed (see above), $total_files file(s) transferred."
+        echo ""
+        exit 1
+    fi
 
     if $dry_run; then
         print_info "Dry run complete. $total_files file(s) would be transferred."
@@ -587,6 +642,18 @@ main() {
         print_error "Claude Code not found in PATH."
         print_dim "Install it first: https://docs.anthropic.com/en/docs/claude-code"
         exit 1
+    fi
+
+    # In WSL, `claude` can be the Windows install. It never sees CLAUDE_CONFIG_DIR, so
+    # every profile would silently use the same account.
+    if [ -n "${WSL_DISTRO_NAME:-}" ]; then
+        case "$(command -v claude)" in
+            /mnt/[a-z]/*)
+                print_error "This is the Windows version of Claude Code: $(command -v claude)"
+                print_dim "Install Claude Code inside WSL: https://docs.anthropic.com/en/docs/claude-code"
+                exit 1
+                ;;
+        esac
     fi
 
     # Auto-install gum for interactive commands

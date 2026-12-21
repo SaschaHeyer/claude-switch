@@ -9,6 +9,7 @@ One machine. Multiple logins. Zero friction.
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![macOS](https://img.shields.io/badge/macOS-supported-brightgreen.svg)]()
 [![Linux](https://img.shields.io/badge/Linux-supported-brightgreen.svg)]()
+[![Windows (WSL)](https://img.shields.io/badge/Windows%20(WSL)-supported-brightgreen.svg)]()
 [![Claude Code](https://img.shields.io/badge/Claude%20Code-v2.x-blueviolet.svg)](https://docs.anthropic.com/en/docs/claude-code)
 
 <img src="usage.png" alt="Claude Switch interactive menu" width="600">
@@ -50,12 +51,7 @@ That's it. Both can run in separate terminals, simultaneously.
 curl -fsSL https://raw.githubusercontent.com/SaschaHeyer/claude-switch/main/install.sh | sh
 ```
 
-Or with Homebrew:
-
-```bash
-brew install gum  # required dependency
-curl -fsSL https://raw.githubusercontent.com/SaschaHeyer/claude-switch/main/install.sh | sh
-```
+Works on macOS, Linux and Windows with [WSL](https://learn.microsoft.com/windows/wsl/install). The installer also sets up [gum](https://github.com/charmbracelet/gum) for the menus and adds `~/.local/bin` to your PATH if needed.
 
 <details>
 <summary><strong>Manual install</strong></summary>
@@ -68,7 +64,7 @@ curl -fsSL https://raw.githubusercontent.com/SaschaHeyer/claude-switch/main/clau
 # Make executable
 chmod +x ~/.local/bin/claude-switch
 
-# Install gum for interactive UI
+# Install gum for the menus (Linux: https://github.com/charmbracelet/gum#installation)
 brew install gum
 ```
 
@@ -102,7 +98,7 @@ claude-switch work
 
 Claude opens with that profile's account. On first launch, it'll ask you to log in — you only do this once per profile.
 
-`create` also adds a `claude-<name>` shortcut (e.g. `claude-work`) to your shell: an alias in `~/.zshrc` for zsh, and a function in `~/.config/fish/functions/` for fish. `delete` removes it again.
+`create` also adds a `claude-<name>` shortcut (e.g. `claude-work`) to your shell: an alias in `~/.zshrc` for zsh or `~/.bashrc` for bash, and a function in `~/.config/fish/functions/` for fish. `delete` removes it again.
 
 ### 3. Run both side by side
 
@@ -148,7 +144,7 @@ Claude Code reads its config from `~/.claude/`. Claude Switch creates separate d
 - `plugins/` — installed plugins
 
 **Isolated** per profile:
-- OAuth credentials (macOS Keychain)
+- OAuth credentials (macOS Keychain, or `.credentials.json` in the profile folder on Linux and WSL)
 - Session history
 - Usage tracking
 - Project permissions
@@ -193,7 +189,7 @@ Untouched. Your current `~/.claude/` directory becomes your "default" profile. C
 <details>
 <summary><strong>Do I need to re-login every time?</strong></summary>
 
-No. You log in once per profile. The OAuth tokens are stored in the macOS Keychain and persist across sessions.
+No. You log in once per profile. The OAuth tokens are stored in the macOS Keychain (on Linux and WSL, in the profile folder) and persist across sessions.
 
 </details>
 
@@ -217,9 +213,16 @@ Yes. The only macOS-specific part is Keychain storage for OAuth tokens. On Linux
 </details>
 
 <details>
+<summary><strong>Does this work on Windows?</strong></summary>
+
+Yes, inside [WSL](https://learn.microsoft.com/windows/wsl/install). Open your WSL terminal, install Claude Code there (not only on Windows), then run the install command above. Plain Windows without WSL (PowerShell, cmd) isn't supported.
+
+</details>
+
+<details>
 <summary><strong>Which shells are supported?</strong></summary>
 
-`claude-switch` itself works from any shell. The `claude-<name>` shortcuts are set up for **zsh** (an alias in `~/.zshrc`) and **fish** (one autoloaded function file per profile in `~/.config/fish/functions/`). You get the fish shortcut when fish is your login shell or `~/.config/fish` exists. If neither zsh nor fish is detected, the zsh alias is used. In fish the shortcut works right away; in zsh, run `source ~/.zshrc` first.
+`claude-switch` itself works from any shell. The `claude-<name>` shortcuts are set up for **zsh** (an alias in `~/.zshrc`), **bash** (an alias in `~/.bashrc`, on macOS in `~/.bash_profile`) and **fish** (one autoloaded function file per profile in `~/.config/fish/functions/`). You get the fish shortcut when fish is your login shell or `~/.config/fish` exists. If none of them is detected, the zsh alias is used. In fish the shortcut works right away; in zsh and bash, open a new terminal first.
 
 </details>
 
@@ -242,8 +245,8 @@ No. Claude Switch is a local shell script that manages separate `~/.claude/` con
 ## Requirements
 
 - [Claude Code](https://docs.anthropic.com/en/docs/claude-code) v2.x+
-- [gum](https://github.com/charmbracelet/gum) (auto-installed via Homebrew if missing)
-- macOS or Linux
+- [gum](https://github.com/charmbracelet/gum) (the installer sets it up if missing)
+- macOS, Linux, or Windows with WSL
 - bash 3.2+
 
 ---
